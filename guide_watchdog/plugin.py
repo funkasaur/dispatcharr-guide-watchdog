@@ -142,9 +142,13 @@ def _notify_post(url, body, timeout, headers=None):
     if headers is None:
         headers = {'Content-Type': 'application/json'}
         body = _notify_json.dumps(body).encode()
+    if not any(name.lower() == 'user-agent' for name in headers):
+        request_headers = {**headers, 'User-Agent': 'Dispatcharr-GuideWatchdog/1.3.0'}
+    else:
+        request_headers = headers
     request = Request(url, data=body, method='POST')
     # Keep authentication headers on the original request if the endpoint redirects.
-    for name, value in headers.items():
+    for name, value in request_headers.items():
         request.add_unredirected_header(name, value)
     with urlopen(request, timeout=timeout, context=ssl.create_default_context()):
         pass

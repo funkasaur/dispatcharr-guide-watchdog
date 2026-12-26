@@ -22,7 +22,7 @@ from urllib.parse import parse_qs
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-NOTIFIER_SHA256 = "3726817ef2e680d6e8b66cd68745432db87a4bd1166bbd2fb03072ba485d80ad"
+NOTIFIER_SHA256 = "363646a70e7b36a58169d2b3a08d20b1950c65bf00479a0075b620d171e435c0"
 DISPATCHARR_SOURCE = os.environ.get("DISPATCHARR_SOURCE")
 if DISPATCHARR_SOURCE:
     from celery import Celery
@@ -983,7 +983,7 @@ class NotifierTests(unittest.TestCase):
                 request, = http.call_args.args
                 self.assertEqual(request.full_url, endpoint)
                 self.assertEqual(request.get_method(), 'POST')
-                self.assertEqual(dict(request.header_items()), headers)
+                self.assertEqual(dict(request.header_items()), {'User-agent': 'Dispatcharr-GuideWatchdog/1.3.0', **headers})
                 content_type = headers['Content-type']
                 if content_type == 'application/json':
                     data = json.loads(request.data)
@@ -1033,6 +1033,14 @@ class NotifierTests(unittest.TestCase):
                 self.assertEqual(''.join(parts), 'Title\n' + message)
                 self.assertEqual([len(part) for part in parts[:-1]], [size] * (len(parts) - 1))
                 self.assertLessEqual(len(parts[-1]), size)
+
+    def test_notify_post_sets_default_user_agent_and_preserves_custom(self):
+        with mock.patch.object(gw, 'urlopen') as http:
+            gw._notify_post('https://discord.com/api/webhooks/1/tok', {'content': 'hi'}, 5)
+            self.assertEqual(http.call_args.args[0].get_header('User-agent'), 'Dispatcharr-GuideWatchdog/1.3.0')
+        with mock.patch.object(gw, 'urlopen') as http:
+            gw._notify_post('https://example.com/hook', b'{}', 5, headers={'user-agent': 'Custom/1.0'})
+            self.assertEqual(http.call_args.args[0].get_header('User-agent'), 'Custom/1.0')
 
     def test_test_alert_url_separators_and_blank_setting(self):
         plugin = gw.Plugin()
